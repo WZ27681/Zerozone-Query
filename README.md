@@ -13,7 +13,7 @@
 
 ## 下载
 
-前往 [Releases](../../releases/latest) 下载最新版 `00wz-<版本>.exe`，双击即用，无需安装。
+前往 [Releases](https://github.com/WZ27681/Zerozone-Query/releases/latest) 下载最新版 `00wz-<版本>.exe`，双击即用，无需安装。
 
 | 版本 | 说明 |
 |---|---|
@@ -36,4 +36,4 @@ Get-FileHash .\00wz-1.0.1.exe -Algorithm SHA256
 
 ## 反馈
 
-使用问题或建议请在本仓库 [Issues](../../issues) 提交。
+使用问题或建议请在本仓库 [Issues](https://github.com/WZ27681/Zerozone-Query/issues) 提交。

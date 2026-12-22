@@ -2,6 +2,8 @@
 
 0.zone 资产情报 + ICP 备案查询客户端，Windows 单文件绿色版。
 
+**在线介绍页**：https://wz27681.github.io/Zerozone-Query/
+
 ## 功能
 
 - **0.zone 语法查询**：`domain==` / `title==` / `cert==` / `ip==` 等全量字段，支持 `&&`、`||`、括号组合

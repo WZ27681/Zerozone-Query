@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>00wz · 资产情报终端</title>
+<!--
+  00wz · HTML README（单文件，离线可用）
+  ─────────────────────────────────────────────
+  1) 演示视频：放到本文件同目录的 assets/ 下
+       assets/hero.mp4   首屏循环背景（建议 10-20 秒、无声、<8MB）
+       assets/demo.mp4   演示视频（带声音也可）
+       assets/poster.jpg 可选封面
+     没有视频也能正常打开，自动降级为动态渐变背景 + 占位演示框。
+  2) 下载按钮：搜索 id="downloadLink"，把 href 改成你的网盘/直链。
+  3) 直接双击用浏览器打开即可，不依赖任何外网资源。
+-->
+<meta name="description" content="00wz — 0.zone 资产情报 + 本地 ICP 备案查询的 Windows 桌面工具">
+<style>
+  :root{
+    --bg:#05070b;
+    --bg-2:#0a0f16;
+    --ink:#e9f2f8;
+    --dim:#8ba2b4;
+    --lime:#c9ff4f;
+    --cyan:#4fe3ff;
+    --violet:#8f7bff;
+    --card:rgba(255,255,255,.035);
+    --line:rgba(255,255,255,.09);
+    --mx:50vw; --my:50vh;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font:16px/1.7 "Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--lime);color:#0a0f16}
+  a{color:inherit;text-decoration:none}
+  .mono{font-family:"Cascadia Code","JetBrains Mono",Consolas,monospace}
+
+  /* ── 全局氛围层 ───────────────────────────── */
+  .spotlight{
+    position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:radial-gradient(650px circle at var(--mx) var(--my), rgba(79,227,255,.07), transparent 45%);
+  }
+  .scanlines{
+    position:fixed;inset:0;z-index:60;pointer-events:none;opacity:.05;
+    background:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 4px);
+    mix-blend-mode:overlay;
+  }
+  .noise{
+    position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.035;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ── 导航 ─────────────────────────────────── */
+  nav{
+    position:fixed;top:0;left:0;right:0;z-index:50;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:18px clamp(20px,5vw,64px);
+    background:linear-gradient(180deg,rgba(5,7,11,.85),rgba(5,7,11,0));
+    backdrop-filter:blur(8px);
+  }
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.5px;font-size:20px}
+  .logo .dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--lime);box-shadow:0 0 14px var(--lime);
+    animation:pulse 2.4s infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .nav-links{display:flex;gap:26px;font-size:14px;color:var(--dim)}
+  .nav-links a{transition:color .2s}
+  .nav-links a:hover{color:var(--lime)}
+  .ver-pill{
+    font-size:12px;padding:5px 12px;border-radius:999px;
+    border:1px solid var(--line);color:var(--dim);
+    background:rgba(255,255,255,.03);
+  }
+  @media (max-width:720px){ .nav-links{display:none} }
+
+  /* ── 首屏 ─────────────────────────────────── */
+  header{
+    position:relative;z-index:1;
+    min-height:100svh;
+    display:flex;flex-direction:column;justify-content:center;
+    padding:120px clamp(20px,6vw,90px) 80px;
+    overflow:hidden;
+  }
+  .hero-video{
+    position:absolute;inset:0;width:100%;height:100%;
+    object-fit:cover;opacity:.32;z-index:-1;
+    filter:saturate(.7) contrast(1.05);
+    mask-image:linear-gradient(180deg,#000 55%,transparent 100%);
+  }
+  .hero-veil{
+    position:absolute;inset:0;z-index:-1;
+    background:
+      radial-gradient(900px 500px at 15% 10%, rgba(201,255,79,.10), transparent 60%),
+      radial-gradient(800px 600px at 85% 30%, rgba(79,227,255,.10), transparent 60%),
+      linear-gradient(180deg, rgba(5,7,11,.25), rgba(5,7,11,.92) 78%, var(--bg));
+  }
+  .grid-bg{
+    position:absolute;inset:0;z-index:-2;opacity:.5;
+    background-image:
+      linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse at 50% 30%, #000 30%, transparent 72%);
+  }
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:10px;
+    font-size:13px;letter-spacing:3px;color:var(--lime);
+    text-transform:uppercase;margin-bottom:22px;
+  }
+  .eyebrow::before{content:"";width:34px;height:1px;background:var(--lime);opacity:.7}
+  h1.title{
+    font-size:clamp(72px,13vw,176px);
+    line-height:.92;letter-spacing:-.04em;font-weight:900;
+    background:linear-gradient(120deg,#fff 10%,#d9ff9a 38%,var(--cyan) 68%,#fff 95%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 40px rgba(201,255,79,.18));
+  }
+  .title-sub{
+    display:flex;flex-wrap:wrap;align-items:baseline;gap:14px;
+    margin-top:8px;font-size:clamp(20px,3vw,34px);font-weight:600;color:#cfe2ee;
+  }
+  .title-sub .slash{color:var(--lime)}
+  .lead{
+    max-width:640px;margin-top:26px;color:var(--dim);
+    font-size:clamp(15px,1.5vw,18px);
+  }
+  .lead b{color:var(--ink);font-weight:600}
+  .cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:38px}
+  .btn{
+    display:inline-flex;align-items:center;gap:10px;
+    padding:14px 28px;border-radius:12px;font-weight:700;font-size:15px;
+    border:1px solid transparent;transition:transform .18s,box-shadow .18s,background .18s;
+    cursor:pointer;
+  }
+  .btn:active{transform:translateY(1px) scale(.99)}
+  .btn-primary{
+    background:var(--lime);color:#0a0f16;
+    box-shadow:0 0 0 1px rgba(201,255,79,.4), 0 10px 40px rgba(201,255,79,.22);
+  }
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 0 0 1px rgba(201,255,79,.6),0 16px 48px rgba(201,255,79,.3)}
+  .btn-ghost{
+    border-color:var(--line);color:var(--ink);
+    background:rgba(255,255,255,.03);backdrop-filter:blur(6px);
+  }
+  .btn-ghost:hover{border-color:rgba(79,227,255,.5);color:var(--cyan)}
+  .hero-stats{
+    display:flex;flex-wrap:wrap;gap:clamp(24px,5vw,64px);
+    margin-top:64px;padding-top:30px;border-top:1px solid var(--line);
+    max-width:900px;
+  }
+  .stat .num{font-size:clamp(26px,3.4vw,40px);font-weight:800;letter-spacing:-.02em}
+  .stat .num span{color:var(--lime)}
+  .stat .lbl{font-size:12px;color:var(--dim);letter-spacing:1.5px;text-transform:uppercase;margin-top:2px}
+  .scroll-hint{
+    position:absolute;bottom:26px;left:50%;transform:translateX(-50%);
+    color:var(--dim);font-size:12px;letter-spacing:4px;text-transform:uppercase;
+    animation:floatY 2.2s ease-in-out infinite;
+  }
+  @keyframes floatY{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,8px)}}
+
+  /* ── 通用段落 ─────────────────────────────── */
+  section{position:relative;z-index:1;padding:clamp(70px,9vw,130px) clamp(20px,6vw,90px);scroll-margin-top:90px}
+  .sec-head{max-width:760px;margin-bottom:clamp(38px,5vw,64px)}
+  .sec-kicker{font-size:12px;letter-spacing:4px;color:var(--cyan);text-transform:uppercase;margin-bottom:14px}
+  .sec-title{font-size:clamp(30px,4.6vw,52px);line-height:1.1;font-weight:800;letter-spacing:-.02em}
+  .sec-title em{font-style:normal;color:var(--lime)}
+  .sec-desc{margin-top:16px;color:var(--dim);max-width:620px}
+
+  /* ── 终端预览 ─────────────────────────────── */
+  .terminal{
+    border:1px solid var(--line);border-radius:18px;overflow:hidden;
+    background:linear-gradient(180deg,rgba(13,19,27,.92),rgba(8,12,18,.96));
+    box-shadow:0 40px 120px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.02) inset;
+  }
+  .term-bar{
+    display:flex;align-items:center;gap:8px;
+    padding:12px 16px;border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,.02);
+  }
+  .term-bar i{width:11px;height:11px;border-radius:50%;display:inline-block}
+  .term-bar i:nth-child(1){background:#ff5f57}
+  .term-bar i:nth-child(2){background:#febc2e}
+  .term-bar i:nth-child(3){background:#28c840}
+  .term-bar span{margin-left:12px;font-size:12px;color:var(--dim);letter-spacing:1px}
+  .term-body{padding:22px clamp(16px,3vw,28px) 28px;overflow-x:auto}
+  .term-line{font-size:13.5px;color:#b9cdda;white-space:nowrap;line-height:2}
+  .term-line .prompt{color:var(--lime)}
+  .term-line .kw{color:var(--cyan)}
+  .term-line .ok{color:#7dff9b}
+  .term-table{width:100%;border-collapse:collapse;margin-top:18px;min-width:720px}
+  .term-table th{
+    text-align:left;font-size:11px;letter-spacing:1.5px;color:#6f8697;
+    text-transform:uppercase;font-weight:600;
+    padding:8px 12px;border-bottom:1px solid var(--line);
+  }
+  .term-table td{
+    font-size:13px;padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.045);
+    color:#c9d8e3;white-space:nowrap;
+  }
+  .term-table tr:hover td{background:rgba(201,255,79,.035)}
+  .tag{
+    display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;
+    background:rgba(201,255,79,.1);color:var(--lime);border:1px solid rgba(201,255,79,.25);
+  }
+  .tag.c{background:rgba(79,227,255,.08);color:var(--cyan);border-color:rgba(79,227,255,.22)}
+
+  /* ── 功能卡片 ─────────────────────────────── */
+  .cards{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+    gap:18px;
+  }
+  .cards.two{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+  .card{
+    position:relative;padding:30px 28px;border-radius:16px;
+    border:1px solid var(--line);background:var(--card);
+    transition:transform .25s,border-color .25s,background .25s;
+    overflow:hidden;
+  }
+  .card::after{
+    content:"";position:absolute;inset:0;opacity:0;transition:opacity .3s;
+    background:radial-gradient(420px circle at 20% 0%, rgba(79,227,255,.09), transparent 55%);
+    pointer-events:none;
+  }
+  .card:hover{transform:translateY(-4px);border-color:rgba(201,255,79,.28);background:rgba(255,255,255,.05)}
+  .card:hover::after{opacity:1}
+  .card .ico{font-size:26px;margin-bottom:16px;display:inline-block}
+  .card h3{font-size:18px;font-weight:700;margin-bottom:8px;letter-spacing:.2px}
+  .card p{font-size:14px;color:var(--dim);line-height:1.75}
+  .card .idx{
+    position:absolute;top:22px;right:24px;font-size:12px;color:#3d4f5d;
+    font-family:Consolas,monospace;letter-spacing:1px;
+  }
+
+  /* ── 流程 ─────────────────────────────────── */
+  .flow{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:16px;counter-reset:step;
+  }
+  .step{
+    padding:26px 24px;border-radius:14px;border:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(255,255,255,.03),transparent);
+    position:relative;
+  }
+  .step::before{
+    counter-increment:step;content:"0" counter(step);
+    display:block;font:800 13px/1 Consolas,monospace;
+    color:var(--lime);letter-spacing:2px;margin-bottom:16px;opacity:.9;
+  }
+  .step h4{font-size:16px;margin-bottom:8px}
+  .step p{font-size:13.5px;color:var(--dim)}
+
+  /* ── 演示视频 ─────────────────────────────── */
+  .demo-wrap{
+    position:relative;border-radius:20px;overflow:hidden;
+    border:1px solid var(--line);
+    background:
+      radial-gradient(600px 300px at 50% 0%, rgba(79,227,255,.08), transparent 70%),
+      linear-gradient(160deg,#0b1119,#070a0f);
+    aspect-ratio:16/9;
+    box-shadow:0 50px 140px rgba(0,0,0,.6);
+  }
+  .demo-wrap video{width:100%;height:100%;object-fit:cover;display:block;background:#000}
+  .demo-placeholder{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;
+    color:var(--dim);
+  }
+  .demo-placeholder .play{
+    width:82px;height:82px;border-radius:50%;
+    border:1px solid rgba(201,255,79,.5);
+    display:flex;align-items:center;justify-content:center;
+    font-size:26px;color:var(--lime);
+    background:rgba(201,255,79,.06);
+    box-shadow:0 0 40px rgba(201,255,79,.15);
+  }
+  .demo-placeholder code{
+    font-family:Consolas,monospace;font-size:13px;
+    color:var(--ink);background:rgba(255,255,255,.05);
+    padding:4px 10px;border-radius:6px;border:1px solid var(--line);
+  }
+  .has-demo video{display:block}
+  .has-demo .demo-placeholder{display:none}
+  .demo-note{margin-top:16px;font-size:13px;color:var(--dim)}
+
+  /* ── 通道卡片 ─────────────────────────────── */
+  .channels{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+    gap:18px;
+  }
+  .chan{
+    padding:28px;border-radius:16px;border:1px solid var(--line);
+    background:var(--card);
+  }
+  .chan .pill{
+    display:inline-block;font-size:11px;letter-spacing:2px;
+    padding:4px 12px;border-radius:999px;margin-bottom:18px;text-transform:uppercase;
+  }
+  .chan.prod .pill{background:rgba(201,255,79,.12);color:var(--lime);border:1px solid rgba(201,255,79,.3)}
+  .chan.test .pill{background:rgba(79,227,255,.1);color:var(--cyan);border:1px solid rgba(79,227,255,.28)}
+  .chan h3{font-size:17px;margin-bottom:12px}
+  .chan .url{
+    display:block;font-family:Consolas,monospace;font-size:13px;
+    padding:10px 14px;border-radius:10px;background:rgba(0,0,0,.35);
+    border:1px solid var(--line);color:#bfe9f5;overflow-x:auto;white-space:nowrap;
+    margin-bottom:14px;
+  }
+  .chan p{font-size:13.5px;color:var(--dim)}
+
+  /* ── 页脚 ─────────────────────────────────── */
+  footer{
+    position:relative;z-index:1;
+    padding:60px clamp(20px,6vw,90px) 48px;
+    border-top:1px solid var(--line);
+    display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;
+    color:var(--dim);font-size:13px;
+  }
+  footer .brand{font-weight:800;color:var(--ink);font-size:16px;letter-spacing:.5px}
+  footer .brand span{color:var(--lime)}
+  footer .legal{max-width:560px;line-height:1.7}
+
+  /* ── 入场动画 ─────────────────────────────── */
+  .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){
+    .reveal{opacity:1;transform:none;transition:none}
+    *{animation:none!important}
+  }
+</style>
+</head>
+<body>
+
+<div class="spotlight"></div>
+<div class="noise"></div>
+<div class="scanlines"></div>
+
+<nav>
+  <div class="logo"><span class="dot"></span>00wz</div>
+  <div class="nav-links">
+    <a href="#features">功能</a>
+    <a href="#flow">流程</a>
+    <a href="#demo">演示</a>
+    <a href="#tips">上手</a>
+    <a id="downloadLinkNav" href="#download">下载</a>
+  </div>
+  <div class="ver-pill mono">v1.0.1 · Windows</div>
+</nav>
+
+<header id="top">
+  <video class="hero-video" id="heroVideo" autoplay muted loop playsinline preload="metadata" poster="assets/poster.jpg">
+    <source src="assets/hero.mp4" type="video/mp4">
+  </video>
+  <div class="hero-veil"></div>
+  <div class="grid-bg"></div>
+
+  <span class="eyebrow reveal">Recon · Intelligence · Desktop</span>
+  <h1 class="title reveal">00wz</h1>
+  <div class="title-sub reveal">
+    资产情报终端 <span class="slash">/</span> 0.zone <span class="slash">+</span> ICP 备案
+  </div>
+  <p class="lead reveal">
+    一个专注资产梳理的 Windows 桌面工具。用同一套语法检索 <b>网站、APP、域名、邮箱、代码、备案</b>，
+    右键联动追字段，批量抓取直接导出，新版本在应用内一键更新。
+  </p>
+
+  <div class="cta reveal" id="download">
+    <a class="btn btn-primary" id="downloadLink" href="https://github.com/WZ27681/Zerozone-Query/releases/latest">
+      ⬇ 下载 00wz v1.0.1
+    </a>
+    <a class="btn btn-ghost" href="#demo">▶ 观看演示</a>
+  </div>
+
+  <div class="hero-stats reveal">
+    <div class="stat"><div class="num" data-count="6">0</div><div class="lbl">数据维度</div></div>
+    <div class="stat"><div class="num"><span data-count="10">0</span><span> 次</span></div><div class="lbl">每日签到额度</div></div>
+    <div class="stat"><div class="num"><span data-count="100">0</span><span> 条</span></div><div class="lbl">单次批量上限</div></div>
+    <div class="stat"><div class="num">1 <span>键</span></div><div class="lbl">应用内更新</div></div>
+  </div>
+
+  <div class="scroll-hint">Scroll</div>
+</header>
+
+<section id="preview">
+  <div class="sec-head reveal">
+    <div class="sec-kicker">Live Preview</div>
+    <h2 class="sec-title">一套语法，<em>六个视角</em></h2>
+    <p class="sec-desc">查询语句、快捷标签、结果表格与详情在同一个界面完成。字段可右键「以此值查询」，域名 → 网站、IP → C 段，一条链追下去。</p>
+  </div>
+
+  <div class="terminal reveal">
+    <div class="term-bar"><i></i><i></i><i></i><span>00wz · site</span></div>
+    <div class="term-body">
+      <div class="term-line"><span class="prompt">00wz&gt;</span> <span class="kw">company</span>==网络科技 &amp;&amp; <span class="kw">port</span>=443</div>
+      <div class="term-line"><span class="ok">✓ 200</span> &nbsp;命中 1,284 条 · 用时 0.6s · 剩余额度 8 次</div>
+      <table class="term-table">
+        <thead>
+          <tr><th>URL</th><th>IP</th><th>所属公司</th><th>CMS</th><th>端口</th><th>状态</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>https://ops.example-a.com</td><td>39.98.171.24</td><td>某某网络科技</td><td>若依</td><td>443</td><td><span class="tag">200</span></td></tr>
+          <tr><td>https://oa.example-b.cn</td><td>120.24.66.18</td><td>某某网络科技</td><td>致远OA</td><td>443</td><td><span class="tag c">302</span></td></tr>
+          <tr><td>https://vpn.example-c.net</td><td>47.96.12.207</td><td>某某网络科技</td><td>nginx</td><td>443</td><td><span class="tag">200</span></td></tr>
+          <tr><td>https://gw.example-d.com</td><td>101.37.88.9</td><td>某某网络科技</td><td>IIS</td><td>443</td><td><span class="tag">200</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="sec-head reveal">
+    <div class="sec-kicker">Capabilities</div>
+    <h2 class="sec-title">该有的，<em>都在这一屏</em></h2>
+    <p class="sec-desc">不堆功能，只把检索、联动、导出、更新这四件事做顺。</p>
+  </div>
+
+  <div class="cards">
+    <div class="card reveal"><span class="idx">01</span><span class="ico">🔎</span><h3>六维资产检索</h3><p>网站 / APP / 域名 / 邮箱 / 代码 / ICP 备案，共用一套查询语法与结果交互。</p></div>
+    <div class="card reveal"><span class="idx">02</span><span class="ico">🧩</span><h3>可视化语法构建器</h3><p>company==、ip=、port= 等条件点选拼接，语法参考随查随看，不用背。</p></div>
+    <div class="card reveal"><span class="idx">03</span><span class="ico">🔗</span><h3>字段右键联动</h3><p>任意结果字段右键「以此值查询」，在模块之间横向追线索，减少复制粘贴。</p></div>
+    <div class="card reveal"><span class="idx">04</span><span class="ico">📦</span><h3>批量查询与导出</h3><p>单次最多 100 条语句，自动翻页抓取并合并，支持 CSV / JSON 导出。</p></div>
+    <div class="card reveal"><span class="idx">05</span><span class="ico">🎁</span><h3>签到即用</h3><p>每日签到领 10 次免费额度，服务端计数与限频，不受本机时间影响。</p></div>
+    <div class="card reveal"><span class="idx">06</span><span class="ico">🔄</span><h3>应用内一键更新</h3><p>启动自动检查新版本，下载校验后替换自身并重启，配置与 Key 全部保留。</p></div>
+  </div>
+</section>
+
+<section id="flow">
+  <div class="sec-head reveal">
+    <div class="sec-kicker">Workflow</div>
+    <h2 class="sec-title">从关键词到<em>导出表格</em></h2>
+  </div>
+  <div class="flow">
+    <div class="step reveal"><h4>配置</h4><p>每日签到即可用免费额度查询；额度不够时在设置里填自己的 0.zone Key，本机加密保存。</p></div>
+    <div class="step reveal"><h4>检索</h4><p>输入语法或点击快捷标签，选择模块与分页，结果即时呈现，历史可回看。</p></div>
+    <div class="step reveal"><h4>联动</h4><p>在结果里右键字段跳转查询，域名、IP、备案号互相追查，线索不中断。</p></div>
+    <div class="step reveal"><h4>导出</h4><p>单条结果直接复制或导出；批量任务合并去重后一次落盘为 CSV / JSON。</p></div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="sec-head reveal">
+    <div class="sec-kicker">Demo</div>
+    <h2 class="sec-title">看一遍，<em>比读十遍快</em></h2>
+    <p class="sec-desc">从查询到导出、从签到到应用内更新的完整演示。</p>
+  </div>
+
+  <div class="demo-wrap reveal" id="demoWrap">
+    <div class="demo-placeholder">
+      <div class="play">▶</div>
+      <div>演示视频未放入</div>
+      <div>把视频命名为 <code>assets/demo.mp4</code> 放在本页面同目录，刷新即可播放</div>
+    </div>
+    <video id="demoVideo" controls preload="metadata" playsinline poster="assets/poster.jpg">
+      <source src="assets/demo.mp4" type="video/mp4">
+    </video>
+  </div>
+  <p class="demo-note reveal">首屏背景视频可用 <span class="mono">assets/hero.mp4</span> 替换（建议无声、10–20 秒、8MB 以内）。</p>
+</section>
+
+<section id="tips">
+  <div class="sec-head reveal">
+    <div class="sec-kicker">Getting Started</div>
+    <h2 class="sec-title">第一次用，<em>三步就够</em></h2>
+    <p class="sec-desc">不折腾：打开就能查，想用得更多再填 Key；新版本程序里一点就更新。</p>
+  </div>
+
+  <div class="flow">
+    <div class="step reveal"><h4>打开即用</h4><p>点右上角「🎁 签到」领取当日 10 次免费额度，不配置任何东西也能开始查询。</p></div>
+    <div class="step reveal"><h4>按需填 Key</h4><p>额度不够时，在设置里填入自己的 0.zone Key。Key 只保存在本机并加密，不会上传。</p></div>
+    <div class="step reveal"><h4>放对位置</h4><p>建议放在桌面或 D 盘等有写权限的文件夹，程序更新时可自动替换自身。</p></div>
+  </div>
+
+  <div class="cards two" style="margin-top:18px">
+    <div class="card reveal"><span class="ico">🔄</span><h3>新版本怎么更新</h3><p>启动后自动检查，弹出「发现新版本」点「⬇️ 立即更新」，下载校验完成后自动重启。设置页也有「检查更新」。</p></div>
+    <div class="card reveal"><span class="ico">🛠</span><h3>更新失败怎么办</h3><p>确认程序所在文件夹有写权限（别放 Program Files），并保持网络畅通后重开程序再试一次。</p></div>
+    <div class="card reveal"><span class="ico">🌐</span><h3>网络与代理</h3><p>设置中支持 HTTP 代理。若出现连接异常，切换代理后重新查询即可，配置会保存。</p></div>
+    <div class="card reveal"><span class="ico">📤</span><h3>结果怎么带走</h3><p>单条结果可复制或导出；批量任务合并去重后一次导出 CSV / JSON，单次最多 100 条语句。</p></div>
+  </div>
+</section>
+
+<footer>
+  <div>
+    <div class="brand">00wz<span>.</span></div>
+    <div style="margin-top:6px">by aqwzaa · v1.0.1 · Windows 10 / 11</div>
+  </div>
+  <div class="legal">
+    数据来源于 0.zone 与公开备案信息，请仅用于授权范围内的安全研究与资产梳理。
+    本页面为离线单文件，可直接用浏览器打开或部署到任意静态托管。
+  </div>
+</footer>
+
+<script>
+  // ── 视频缺失时优雅降级 ──────────────────────
+  (function () {
+    var hero = document.getElementById('heroVideo');
+    if (hero) {
+      hero.addEventListener('error', function () { hero.style.display = 'none'; }, true);
+      var hs = hero.querySelector('source');
+      if (hs) hs.addEventListener('error', function () { hero.style.display = 'none'; }, true);
+    }
+    var wrap = document.getElementById('demoWrap');
+    var demo = document.getElementById('demoVideo');
+    if (demo && wrap) {
+      demo.addEventListener('error', function () { wrap.classList.remove('has-demo'); demo.style.display = 'none'; }, true);
+      var ds = demo.querySelector('source');
+      if (ds) ds.addEventListener('error', function () { wrap.classList.remove('has-demo'); demo.style.display = 'none'; }, true);
+      demo.addEventListener('loadedmetadata', function () { wrap.classList.add('has-demo'); }, { once: true });
+    }
+  })();
+
+  // ── 滚动入场 ────────────────────────────────
+  (function () {
+    var items = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) {
+      items.forEach(function (el) { el.classList.add('in'); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    items.forEach(function (el, i) {
+      el.style.transitionDelay = (i % 6) * 60 + 'ms';
+      io.observe(el);
+    });
+  })();
+
+  // ── 数字滚动 ────────────────────────────────
+  (function () {
+    var nums = document.querySelectorAll('[data-count]');
+    nums.forEach(function (el) {
+      var target = parseInt(el.getAttribute('data-count'), 10) || 0;
+      var t0 = null, dur = 1100;
+      function step(ts) {
+        if (!t0) t0 = ts;
+        var p = Math.min((ts - t0) / dur, 1);
+        var eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = String(Math.round(target * eased));
+        if (p < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+  })();
+
+  // ── 鼠标聚光 ────────────────────────────────
+  (function () {
+    var root = document.documentElement;
+    document.addEventListener('pointermove', function (e) {
+      root.style.setProperty('--mx', e.clientX + 'px');
+      root.style.setProperty('--my', e.clientY + 'px');
+    }, { passive: true });
+  })();
+</script>
+</body>
+</html>
